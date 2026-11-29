@@ -63,9 +63,10 @@
     message = null
   }
 
-  async function after(outcome: 'retry' | 'next' | 'done') {
+  /** praised = der Vortrag war fehlerfrei (oder als richtig bestätigt) */
+  async function after(outcome: 'retry' | 'next' | 'done', praised = false) {
     if (outcome === 'retry') { phase = 'result'; return }
-    justCorrect = !runner!.lastResult?.hasErrors
+    justCorrect = praised
     resetStepUi()
     if (outcome === 'done') finish()
   }
@@ -92,6 +93,7 @@
 
   async function check(buf: ArrayBuffer) {
     phase = 'checking'
+    justCorrect = false
     const asr = await (getRecognizer() ?? loadRecognizer((p) => (modelProgress = Math.round(p * 100))))
     const text = await asr.transcribe(await toMono16k(buf))
     const outcome = await runner!.submit(text)
@@ -100,7 +102,7 @@
       message = t('nothingHeard')
       return
     }
-    await after(outcome)
+    await after(outcome, outcome !== 'retry')
   }
 
   async function onTestFile(e: Event) {
@@ -110,7 +112,7 @@
 
   const again = () => { phase = 'idle'; runner!.lastResult = null }
   const next = async () => after(await runner!.advance())
-  const accept = async () => after(await runner!.acceptAsCorrect())
+  const accept = async () => after(await runner!.acceptAsCorrect(), true)
   const playMine = () => { const u = recorder.lastUrl(); if (u) void playSequence([u]) }
 
   const stationName = $derived(t(kind === 'manzil' ? 'stationManzil' : kind === 'sabqi' ? 'stationSabqi' : 'stationSabaq'))

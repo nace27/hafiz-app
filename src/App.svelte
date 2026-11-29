@@ -1,5 +1,6 @@
 <script lang="ts">
   import TabBar from './components/TabBar.svelte'
+  import Today from './screens/Today.svelte'
   import { t, getLang, dirOf } from './lib/i18n'
 
   let tab = $state<'today' | 'mushaf' | 'profile'>('today')
@@ -13,7 +14,7 @@
 
 <main>
   {#if tab === 'today'}
-    <h1>{t('tabToday')}</h1>
+    <Today />
   {:else if tab === 'mushaf'}
     <h1>{t('tabMushaf')}</h1>
   {:else}
