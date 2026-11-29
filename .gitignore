@@ -1,0 +1,6 @@
+node_modules/
+dist/
+spike/
+.superpowers/
+nachricht-an-schwiegermutter.txt
+.DS_Store
