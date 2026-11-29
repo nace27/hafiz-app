@@ -16,6 +16,8 @@ export interface RunnerDeps {
   portion?: Portion | null
   /** Wiederholen/Festigen: aktueller Stand der Seiten */
   pages?: PageState[]
+  /** false = Zusatzübung (z. B. schwache Stelle), zählt nicht als Station des Tages */
+  countsAsStation?: boolean
 }
 
 /**
@@ -114,7 +116,7 @@ export class StationRunner {
         if (visited) await repo.putPage(reviewed(p, this.pageErrors.get(p.page) ?? false, date))
       }
     }
-    await repo.markStationDone(date, kind, this.deps.minutes)
+    if (this.deps.countsAsStation !== false) await repo.markStationDone(date, kind, this.deps.minutes)
     this.finished = true
   }
 }

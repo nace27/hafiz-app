@@ -102,3 +102,9 @@ test('aborted station leaves earlier stations done', async () => {
   await s.listened() // dann App geschlossen
   expect((await repo.getDays())[0].done).toEqual(['manzil'])
 })
+test('extra practice (weak spot) does not count as a station', async () => {
+  await repo.putPage({ page: 562, stage: 'manzil', learnedAt: '2026-09-01', lastReviewed: null, nextDue: T, recentErrors: [], step: 1 })
+  const r = new StationRunner({ kind: 'manzil', steps: reviewSteps([{ page: p562, range: { from: '67:1', to: '67:2' } }]), minutes: 0, getAyat, today: () => T, meta, pages: await repo.getPages(), countsAsStation: false })
+  await finishAll(r)
+  expect(await repo.getDays()).toHaveLength(0)
+})

@@ -14,12 +14,13 @@
   import type { PageState, Portion, StationKind } from '../lib/store/types'
   import { repo } from '../lib/store/repo'
 
-  let { kind, steps, minutes, portion = null, pages = [], onclose }: {
+  let { kind, steps, minutes, portion = null, pages = [], countsAsStation = true, onclose }: {
     kind: StationKind
     steps: Step[]
     minutes: number
     portion?: Portion | null
     pages?: PageState[]
+    countsAsStation?: boolean
     onclose: (finished: boolean) => void
   } = $props()
 
@@ -37,7 +38,7 @@
   const recorder = createRecorder()
 
   loadMeta().then((meta: Meta) => {
-    runner = new StationRunner({ kind, steps, minutes, getAyat, today: () => today(), meta, portion, pages })
+    runner = new StationRunner({ kind, steps, minutes, getAyat, today: () => today(), meta, portion, pages, countsAsStation })
   })
 
   const step = $derived(runner?.current)
