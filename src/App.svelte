@@ -1,0 +1,28 @@
+<script lang="ts">
+  import TabBar from './components/TabBar.svelte'
+  import { t, getLang, dirOf } from './lib/i18n'
+
+  let tab = $state<'today' | 'mushaf' | 'profile'>('today')
+
+  $effect(() => {
+    const l = getLang()
+    document.documentElement.lang = l
+    document.documentElement.dir = dirOf(l)
+  })
+</script>
+
+<main>
+  {#if tab === 'today'}
+    <h1>{t('tabToday')}</h1>
+  {:else if tab === 'mushaf'}
+    <h1>{t('tabMushaf')}</h1>
+  {:else}
+    <h1>{t('tabProfile')}</h1>
+  {/if}
+</main>
+<TabBar bind:tab />
+
+<style>
+  main { max-width: 560px; margin: 0 auto; padding: 18px 18px 110px; }
+  h1 { color: var(--gold); margin: 0; font-size: 26px; }
+</style>

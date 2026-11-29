@@ -1,0 +1,47 @@
+:root,
+[data-theme='dark'] {
+  --bg: #16233f;
+  --surface: #1e2e52;
+  --ink: #f3ead7;
+  --muted: #a9b3c9;
+  --gold: #d9ae4f;
+  --gold-d: #a9832f;
+  --teal: #4fb3a5;
+  --teal-d: #357f75;
+  --lock: #2c3c62;
+  --lock-d: #22304f;
+  --shaky: #e0705f;
+  --card: #f3ead7;
+  --card-ink: #16233f;
+  color-scheme: dark;
+}
+[data-theme='light'] {
+  --bg: #edf1f7;
+  --surface: #ffffff;
+  --ink: #16233f;
+  --muted: #5d6a85;
+  --gold: #c99a33;
+  --gold-d: #9c7522;
+  --teal: #2f8f82;
+  --teal-d: #226a60;
+  --lock: #d6dde9;
+  --lock-d: #bcc6d8;
+  --shaky: #e0705f;
+  --card: #ffffff;
+  --card-ink: #16233f;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.5 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3, .kufi { font-family: 'Reem Kufi', 'IBM Plex Sans Arabic', sans-serif; font-weight: 700; }
+.quran { font-family: 'Amiri Quran', 'KFGQPC Uthmanic Script HAFS', serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
