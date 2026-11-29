@@ -1,0 +1,88 @@
+import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
+import { readFileSync } from 'node:fs'
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte'
+import type { PageData } from '../src/lib/quran/types'
+import { setLang, t } from '../src/lib/i18n'
+import { _closeDb } from '../src/lib/store/repo'
+import Learn from '../src/screens/Learn.svelte'
+
+const p562: PageData = JSON.parse(readFileSync('tests/fixtures/pages/562.json', 'utf8'))
+const meta = JSON.parse(readFileSync('tests/fixtures/meta.json', 'utf8'))
+const ayah1 = p562.ayat[0]
+const text1 = ayah1.words.map((w) => w.iml).join(' ')
+
+const rec = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn(), lastUrl: vi.fn(() => 'blob:x') }))
+const asr = vi.hoisted(() => ({ transcribe: vi.fn(async () => '') }))
+vi.mock('../src/lib/asr/recorder', () => ({ createRecorder: () => rec }))
+vi.mock('../src/lib/asr/audio', () => ({ toMono16k: async () => new Float32Array(16000) }))
+vi.mock('../src/lib/asr/recognizer', () => ({
+  getRecognizer: () => Promise.resolve({ device: 'wasm', transcribe: asr.transcribe }),
+  loadRecognizer: () => Promise.resolve({ device: 'wasm', transcribe: asr.transcribe }),
+}))
+vi.mock('../src/lib/quran/data', async (orig) => ({
+  ...(await orig<object>()),
+  loadMeta: async () => meta,
+  getAyah: async (k: string) => p562.ayat.find((a) => a.key === k),
+}))
+
+class FakeAudio {
+  onended: (() => void) | null = null
+  constructor(public src: string) {}
+  play() { setTimeout(() => this.onended?.(), 0); return Promise.resolve() }
+  pause() {}
+}
+
+beforeEach(async () => {
+  await _closeDb()
+  globalThis.indexedDB = new IDBFactory()
+  vi.stubGlobal('Audio', FakeAudio)
+  setLang('de')
+  rec.start.mockReset().mockResolvedValue(undefined)
+  rec.stop.mockReset().mockResolvedValue(new Blob(['x']))
+  asr.transcribe.mockReset().mockResolvedValue('')
+})
+
+const reciteOnly = (hidden: boolean) => [{ type: 'recite' as const, ayat: ['67:1' as const], hidden }]
+
+async function reciteOnce() {
+  await fireEvent.click(await screen.findByRole('button', { name: t('reciteStart') }))
+  await fireEvent.click(await screen.findByRole('button', { name: t('reciteStop') }))
+}
+
+test('listen step shows play button and counts repeats', async () => {
+  render(Learn, { kind: 'sabaq', steps: [{ type: 'listen', ayat: ['67:1'], times: 3 }, ...reciteOnly(false)], minutes: 10, onclose: () => {} })
+  await fireEvent.click(await screen.findByRole('button', { name: t('listen') }))
+  expect(await screen.findByText(t('listenCount', { n: 1, m: 3 }))).toBeInTheDocument()
+})
+test('recite step hides text when hidden', async () => {
+  render(Learn, { kind: 'sabaq', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  await waitFor(() => expect(screen.getByTestId('ayah-text')).toHaveClass('hidden'))
+})
+test('mic denied shows message and keeps listen working', async () => {
+  rec.start.mockRejectedValue('denied')
+  render(Learn, { kind: 'sabaq', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  await fireEvent.click(await screen.findByRole('button', { name: t('reciteStart') }))
+  expect(await screen.findByText(t('micDenied'))).toBeVisible()
+  expect(screen.getByRole('button', { name: t('listen') })).toBeEnabled()
+})
+test('empty result shows nothing-heard message', async () => {
+  render(Learn, { kind: 'sabaq', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  await reciteOnce()
+  expect(await screen.findByText(t('nothingHeard'))).toBeInTheDocument()
+})
+test('result with mistakes offers again, next, accept-as-correct, play-my-recording', async () => {
+  asr.transcribe.mockResolvedValue('كلام خاطئ تماما')
+  render(Learn, { kind: 'sabaq', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  await reciteOnce()
+  for (const k of ['again', 'next', 'acceptCorrect', 'playMine'] as const)
+    expect(await screen.findByRole('button', { name: t(k) })).toBeInTheDocument()
+  expect(screen.getByTestId('ayah-text')).not.toHaveClass('hidden')
+  expect(screen.getByTestId('ayah-text').querySelectorAll('.wrong, .missing').length).toBeGreaterThan(0)
+})
+test('correct recitation finishes the station', async () => {
+  asr.transcribe.mockResolvedValue(text1)
+  render(Learn, { kind: 'manzil', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  await reciteOnce()
+  expect(await screen.findByText(t('stationDone'))).toBeInTheDocument()
+})
