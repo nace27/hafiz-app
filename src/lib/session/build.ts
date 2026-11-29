@@ -3,6 +3,7 @@ import { PARAMS } from '../plan/params'
 import type { AyahKey, Meta } from '../quran/types'
 import { juzOf } from '../plan/pages'
 import { pickPortion } from '../plan/portion'
+import { isKnown, nextStart } from '../plan/initial'
 import type { Station } from '../plan/day-plan'
 import { repo } from '../store/repo'
 import type { PageState, Portion, Settings } from '../store/types'
@@ -24,15 +25,17 @@ export async function ensurePortion(settings: Settings, pages: PageState[], date
   const existing = await repo.getPortion()
   if (existing) return existing
   const meta = await loadMeta()
-  const known = new Set(pages.filter((p) => !p.range).map((p) => p.page))
-  const juz = juzOf(settings.cursor, meta)
+  const byPage = new Map(pages.map((p) => [p.page, p]))
+  const start = nextStart(settings.cursor, pages, meta)
+  if (!start) return null
+  const juz = juzOf(start, meta)
   // Ayat einzeln laden, bis sicher mehr Zeilen als für eine Portion nötig vorliegen
   const usable = []
   const lines = new Set<string>()
-  let k: AyahKey | null = settings.cursor
+  let k: AyahKey | null = start
   while (k && lines.size <= PARAMS.portionMaxLines) {
     const a = await getAyah(k)
-    if (a.juz !== juz || known.has(a.page)) break
+    if (a.juz !== juz || isKnown(k, byPage, meta)) break
     usable.push(a)
     a.words.forEach((w) => lines.add(`${a.page}:${w.line}`))
     k = keyAfter(k, meta)

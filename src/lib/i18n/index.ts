@@ -9,6 +9,10 @@ const messages: Record<Lang, Record<MessageKey, string>> = { ar, de }
 
 export function setLang(l: Lang): void {
   langState.value = l
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = l
+    document.documentElement.dir = dirOf(l)
+  }
 }
 
 export function getLang(): Lang {

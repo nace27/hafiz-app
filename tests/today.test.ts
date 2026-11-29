@@ -53,7 +53,7 @@ test('all done shows day complete', async () => {
 test('a portion is prepared for new learning', async () => {
   render(Today)
   expect(await screen.findByRole('button', { name: new RegExp(t('stationSabaq')) })).toBeInTheDocument()
-  await vi.waitFor(async () => expect((await repo.getPortion())?.from).toBe('67:1'))
+  await vi.waitFor(async () => expect((await repo.getPortion())?.from).toBe('67:4')) // 67:1–3 sind schon gelernt (Seite 562 mit Bereich)
 })
 test('tapping a later station opens learn (skipping allowed)', async () => {
   render(Today)

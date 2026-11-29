@@ -87,6 +87,7 @@ export const ar: Record<keyof typeof de, string> = {
   sources: 'المصادر',
   sourcesText: 'نص القرآن: Quran.com · التلاوة: مشاري العفاسي (EveryAyah، QuranCDN) · التعرّف على الصوت: Tarteel',
   sura: 'السورة',
+  suras: 'السور',
   aya: 'الآية',
 
   // البداية

@@ -85,6 +85,7 @@ export const de = {
   sources: 'Quellen',
   sourcesText: 'Korantext: Quran.com · Rezitation: Mishary Alafasy (EveryAyah, QuranCDN) · Spracherkennung: Tarteel (whisper-ar-quran)',
   sura: 'Sure',
+  suras: 'Suren',
   aya: 'Aya',
 
   // Erster Start

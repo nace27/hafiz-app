@@ -124,3 +124,24 @@ test('streak counts local days, tolerates today not done yet', () => {
   expect(streak(days(['2026-11-26', '2026-11-28']), T)).toBe(1)
   expect(streak([], T)).toBe(0)
 })
+
+import { initialPageStates, defaultStart, surasOfJuz } from '../src/lib/plan/initial'
+test('initial: juz 30 known → 23 manzil pages, start at Al-Mulk', () => {
+  const ps = initialPageStates(new Set([30]), new Set(), meta, T)
+  expect(ps).toHaveLength(23)
+  expect(ps.every((p) => p.stage === 'manzil' && !p.range)).toBe(true)
+  expect(defaultStart(ps, meta)).toBe('67:1')
+})
+test('initial: Al-Mulk also known → page 564 only partly known, start at 68:1', () => {
+  const ps = initialPageStates(new Set([30]), new Set([67]), meta, T)
+  expect(ps.find((p) => p.page === 564)?.range).toEqual({ from: '67:27', to: '67:30' })
+  expect(defaultStart(ps, meta)).toBe('68:1')
+})
+test('initial: suras of juz 30 start with An-Naba', () => {
+  expect(surasOfJuz(30, meta)[0]).toBe(78)
+})
+import { nextStart } from '../src/lib/plan/initial'
+test('nextStart skips a fully known juz 29 to juz 28', () => {
+  const ps = initialPageStates(new Set([29, 30]), new Set(), meta, T)
+  expect(nextStart('67:1', ps, meta)).toBe('58:1')
+})
