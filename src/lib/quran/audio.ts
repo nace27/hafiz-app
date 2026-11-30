@@ -10,6 +10,15 @@ export const wordAudioUrl = (sura: number, aya: number, pos: number) =>
 let player: HTMLAudioElement | null = null
 let token = 0
 let lastBlobUrl: string | null = null
+let unlocked = false
+// Kurzes stilles WAV: wird beim ersten Tippen sofort gespielt, damit iOS das Element für später freigibt.
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
+
+export function _resetAudio(): void {
+  player = null
+  unlocked = false
+  token = 0
+}
 
 /** Holt die Datei per fetch (CORS → der Service Worker kann sie normal zwischenspeichern) und gibt eine Blob-URL zurück. */
 async function toPlayable(url: string): Promise<string> {
@@ -27,6 +36,11 @@ export async function playSequence(urls: string[]): Promise<boolean> {
   player?.pause()
   player ??= new Audio()
   const a = player
+  if (!unlocked) {
+    unlocked = true
+    a.src = SILENT
+    a.play().catch(() => {})
+  }
   for (const url of urls) {
     try {
       const src = await toPlayable(url)

@@ -1,4 +1,4 @@
-import { playSequence } from '../src/lib/quran/audio'
+import { playSequence, _resetAudio } from '../src/lib/quran/audio'
 
 class FakeAudio {
   static last: FakeAudio | null = null
@@ -11,6 +11,7 @@ class FakeAudio {
 }
 
 beforeEach(() => {
+  _resetAudio()
   vi.stubGlobal('Audio', FakeAudio)
   URL.createObjectURL = vi.fn(() => 'blob:audio') as never
   URL.revokeObjectURL = vi.fn() as never
@@ -33,4 +34,12 @@ test('own recording (blob URL) is played directly', async () => {
   expect(await playSequence(['blob:mine'])).toBe(true)
   expect(f).not.toHaveBeenCalled()
   expect(FakeAudio.last?.src).toBe('blob:mine')
+})
+test('the player is unlocked synchronously within the tap (iOS needs play() inside the gesture)', () => {
+  const plays: string[] = []
+  class SpyAudio extends FakeAudio { play() { plays.push(this.src); return Promise.resolve() } }
+  vi.stubGlobal('Audio', SpyAudio)
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))) // Download hängt noch
+  void playSequence(['https://everyayah.com/data/Alafasy_128kbps/067001.mp3'])
+  expect(plays.length).toBe(1) // schon vor dem ersten await gespielt (stilles Stück)
 })
