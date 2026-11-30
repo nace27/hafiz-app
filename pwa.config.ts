@@ -36,7 +36,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
       cacheFirst(/\/data\/pages\/\d+\.json$/, 'quran-pages', 700),
       cacheFirst(/^https:\/\/everyayah\.com\/.*/i, 'recitation', 800),
       cacheFirst(/^https:\/\/audio\.qurancdn\.com\/.*/i, 'word-audio', 3000),
-      cacheFirst(/\/assets\/[^/]+\.wasm$/, 'speech-runtime-local', 5),
+      cacheFirst(/\/assets\/[^/]+\.(?:wasm|mjs)$/, 'speech-runtime-local', 5),
       cacheFirst(/^https:\/\/cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers@/i, 'speech-runtime', 20),
       cacheFirst(/^https:\/\/fonts\.googleapis\.com\/.*/i, 'google-fonts', 10),
       cacheFirst(/^https:\/\/fonts\.gstatic\.com\/.*/i, 'gstatic-fonts', 20),

@@ -41,7 +41,9 @@ pwa.config.ts              Manifest und Offline-Regeln
 ## Spracherkennung
 
 - Modell: `src/lib/asr/model-config.ts`. Standard `base` (Tarteel whisper-base-ar-quran, q4, ca. 140 MB), Alternative `tiny` (ca. 63 MB, empfindlicher bei Geräuschen). Messwerte: `spike/ERGEBNIS.md`.
-- Gerät: WebGPU, wenn vorhanden (etwa zehnmal schneller), sonst WASM.
+- Gerät: WebGPU, wenn vorhanden (etwa zehnmal schneller), sonst WASM. Ausnahme WebKit, siehe unten.
+- **iPhone/Safari (WebKit):** immer WASM mit der einfachen Laufzeit und ohne Graph-Optimierung (`src/lib/asr/webkit-runtime.ts`). Grund: Am 30.11.2026 stürzte die Seite auf Nils' iPhone nach dem Modell-Download wiederholt ab. Gemessener Speicher des WebKit-Prozesses mit dem Modell `base`: WebGPU 2,6 GB (Mac-WebKit), WASM mit bisheriger Laufzeit 1,6 GB, jetzt Spitze ca. 0,9–1,05 GB, beim ersten Test danach rund 0,6 GB (iPhone-Simulator, iOS 27.2). Preis: etwa 30 % langsamer. Das Modell `tiny` spart hier kaum etwas (0,9 GB Spitze).
+- **Absturzschutz:** Während des Ladens steht `hafiz-asr-loading` in `localStorage`. Findet der nächste Start ihn noch, wird nicht automatisch geladen (sonst Absturzschleife); „Jetzt laden“ versucht es neu.
 - Das Modell speichert transformers.js selbst im Browser-Cache; die WASM-Laufzeit cacht der Service Worker.
 - Dem Modell nie `language`/`task` übergeben, es lehnt das ab.
 
@@ -89,6 +91,7 @@ Profil → „Sicherung speichern“ erzeugt `hafiz-sicherung-JJJJ-MM-TT.json` (
   - Ein Update, während die App offen ist, kann die erste Prüfung danach stören (neu öffnen hilft).
 - Sicherheitswarnungen von GitHub: `sharp` (nur Node, steckt nicht in der Browser-App) über `@huggingface/transformers` 3.x und `glob`/`minimatch` (nur Bauwerkzeuge). Behebung erst mit transformers 4 (größerer Versionssprung).
 - Audio offline im Flugmodus auf beiden Handys testen.
+- Spracherkennung auf dem echten iPhone bestätigen (bisher nur im Simulator geprüft). Auf WebKit rechnet sie im Hauptfaden: Die Oberfläche steht während der Prüfung einige Sekunden still.
 
 - Handy-Test der Schwiegermutter mit eigener Stimme steht aus → entscheidet Modell (base/tiny) und ggf. mehr Toleranz im Vergleich.
 - Arabische Oberflächentexte von ihr gegenlesen lassen.

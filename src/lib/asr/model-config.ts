@@ -12,6 +12,12 @@ export const ACTIVE_MODEL: keyof typeof MODELS = 'base'
 
 export type Device = 'webgpu' | 'wasm'
 
-export function pickDevice(nav: { gpu?: unknown }): Device {
+/** Safari und alle Browser auf dem iPhone/iPad (auch Chrome dort) laufen mit WebKit. */
+export function isWebKit(ua: string): boolean {
+  return /iPhone|iPad|iPod|Macintosh/.test(ua) && /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)
+}
+
+export function pickDevice(nav: { gpu?: unknown; userAgent?: string }): Device {
+  if (isWebKit(nav.userAgent ?? '')) return 'wasm'
   return nav.gpu ? 'webgpu' : 'wasm'
 }

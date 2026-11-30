@@ -26,3 +26,7 @@ test('bundled speech runtime wasm is cached too', () => {
 test('all Quran pages are precached (text ships with the app)', () => {
   expect(pwaOptions.workbox?.globPatterns).toContain('data/pages/*.json')
 })
+test('the plain speech runtime for iPhone (wasm and mjs) is cached too', () => {
+  expect(matches('https://nace27.github.io/hafiz-app/assets/ort-wasm-simd-threaded-B0T3yYHD.wasm')).toBe(true)
+  expect(matches('https://nace27.github.io/hafiz-app/assets/ort-wasm-simd-threaded-B0T3yYHD.mjs')).toBe(true)
+})
