@@ -34,7 +34,8 @@ pwa.config.ts              Manifest und Offline-Regeln
 ## Daten
 
 - **Korantext:** `scripts/build-quran-data.mjs` holt einmalig alle 604 Seiten von `api.quran.com` (Madani-Mushaf). Pro Wort: Uthmani-Text, imlaei-Text, Zeile. Eine Aya gehört zu der Seite, auf der sie beginnt. `meta.json` enthält Suren, Juz-Anfänge (Seite und Aya) und die Seite jeder Aya. Geprüft: 6236 Ayat, keine ohne Seite.
-- **Audio:** Aya von EveryAyah (`Alafasy_128kbps`), Wort von QuranCDN (`wbw`). Wird beim ersten Abspielen geladen und vom Service Worker zwischengespeichert.
+- **Audio:** Aya von EveryAyah (`Alafasy_128kbps`), Wort von QuranCDN (`wbw`). Wird per `fetch` (CORS) geladen, als Blob abgespielt und vom Service Worker zwischengespeichert.
+- **Offline:** App, `meta.json` und alle 604 Seiten sind vorab gespeichert (≈ 7 MB). Nach dem ersten Start fragt die App den Browser nach dauerhaftem Speicher.
 - **Quellen/Rechte:** Text unverändert von Quran.com; Audio EveryAyah/QuranCDN; Modelle Tarteel (Apache-2.0), ONNX-Umwandlungen von Dritten. Nur private Nutzung in der Familie. Vor einer Veröffentlichung für andere die Lizenzen prüfen und die Modelle selbst aus den offiziellen Tarteel-Gewichten umwandeln.
 
 ## Spracherkennung
@@ -51,12 +52,15 @@ Alle Zahlen in `src/lib/plan/params.ts`.
 - Tageszeit (Standard 30 Min.) zu je einem Drittel: Festigen → Wiederholen → Neu lernen. Seiten je Station = Minuten ÷ 2,5.
 - **Neu lernen:** Portion 5–7 Mushaf-Zeilen bis zur Aya-Grenze (eine sehr lange Aya allein ist erlaubt), nur innerhalb eines Juz, gelernte Stellen werden übersprungen. Ablauf je Aya: anhören (3×), mit Text, ohne Text; dann verketten 1–2, 1–3 …; der letzte Vortrag ist der Abschluss. Nur wenn er fehlerfrei ist, gilt die Portion als gelernt; sonst bleibt sie am nächsten Tag dran.
 - **Reihenfolge:** ab dem Startpunkt im Juz weiter, am Juz-Ende ins vorherige Juz (29 → 28 → …).
-- **Wiederholen (Sabqi):** neu gelernte Seiten, täglich, neueste zuerst; nach 30 Tagen ins Festigen.
+- **Wiederholen (Sabqi):** neu gelernte Seiten mit wachsendem Abstand nach Alter (bis 7 Tage täglich, bis 14 Tage alle 2, danach alle 3 Tage); überfällige zuerst, sonst die neuesten. Ab 30 Tagen kommen sie im Festigen dran und wechseln dort.
 - **Festigen (Manzil):** fällige Seiten, wackelnde zuerst; Abstände 3, 7, 14, 30 Tage, bei Fehler zurück auf 3. Kein Rückstau nach verpassten Tagen.
 - **Angebrochene Seiten:** Ist nur ein Teil einer Seite gelernt, merkt sich die App den Aya-Bereich (`range`) und fragt nur diesen ab.
 - **Farben im Mushaf:** Gold = sitzt, Türkis = in Arbeit, Rot = wackelt (≥ 2 Fehler in den letzten 3 Wiederholungen).
 - **Serie:** ein Tag zählt, sobald eine Station erledigt ist.
 - **„Das war richtig“** nimmt die eben gespeicherten Fehler zurück.
+- **„Weiter ohne Prüfung“** (ohne Mikrofon oder Erkennung): zählt weder als bestanden noch als Fehler; Neu lernen gilt dann nicht als gelernt, Seiten behalten ihren Plan.
+- **Stille:** Aufnahmen unter 0,6 s oder sehr leise werden nicht geprüft („Nichts gehört“).
+- Vortragen ist erst möglich, wenn die Spracherkennung geladen ist; der Download startet nur über den Knopf „Jetzt laden“.
 - **Schwache Stellen** (Mushaf-Reiter): Fehler der letzten 14 Tage, nahe Ayat zusammengefasst; Üben dort zählt nicht als Station.
 - Eine abgebrochene Station beginnt beim nächsten Öffnen von vorn; erledigte Stationen bleiben erledigt.
 
@@ -71,6 +75,9 @@ Profil → „Sicherung speichern“ erzeugt `hafiz-sicherung-JJJJ-MM-TT.json` (
 - Testseite für die Erkennung allein: `https://nace27.github.io/hafiz-test/` (Repo `nace27/hafiz-test` = Ordner `spike/`).
 
 ## Offene Punkte
+
+- Kleinere Punkte aus der Abschluss-Prüfung (nicht dringend): siehe Ledger `.superpowers/sdd/…/progress.md` bzw. Liste im Abschlussbericht (z. B. Übung an schwacher Stelle verschiebt den Seitenplan, Portion über Surengrenze, Mikrofon bleibt beim Schließen während der Aufnahme an).
+- Audio offline im Flugmodus auf beiden Handys testen.
 
 - Handy-Test der Schwiegermutter mit eigener Stimme steht aus → entscheidet Modell (base/tiny) und ggf. mehr Toleranz im Vergleich.
 - Arabische Oberflächentexte von ihr gegenlesen lassen.
