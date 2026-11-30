@@ -7,6 +7,7 @@
   import { setLang } from './lib/i18n'
   import { applyTheme } from './lib/theme'
   import { repo } from './lib/store/repo'
+  import { warmUpIfCached } from './lib/asr/recognizer'
 
   let tab = $state<'today' | 'mushaf' | 'profile'>('today')
   let ready = $state(false)
@@ -19,6 +20,7 @@
     applyTheme(s.theme)
     onboarded = s.onboarded
     ready = true
+    void warmUpIfCached().catch(() => false)
   }
   init()
 </script>

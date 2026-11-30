@@ -50,3 +50,13 @@ export function loadRecognizer(onProgress: (fraction: number) => void = () => {}
 export function getRecognizer(): Promise<Recognizer> | null {
   return loading
 }
+
+/** Beim App-Start: war das Modell schon einmal geladen (Browser-Cache von transformers.js), sofort im Hintergrund bereitstellen. */
+export async function warmUpIfCached(): Promise<boolean> {
+  if (loading) return true
+  if (typeof caches === 'undefined' || !(await caches.has('transformers-cache'))) return false
+  const keys = await (await caches.open('transformers-cache')).keys()
+  if (!keys.some((r) => r.url.includes(MODELS[ACTIVE_MODEL].id))) return false
+  void loadRecognizer().catch(() => {})
+  return true
+}
