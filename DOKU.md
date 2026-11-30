@@ -76,7 +76,18 @@ Profil → „Sicherung speichern“ erzeugt `hafiz-sicherung-JJJJ-MM-TT.json` (
 
 ## Offene Punkte
 
-- Kleinere Punkte aus der Abschluss-Prüfung (nicht dringend): siehe Ledger `.superpowers/sdd/…/progress.md` bzw. Liste im Abschlussbericht (z. B. Übung an schwacher Stelle verschiebt den Seitenplan, Portion über Surengrenze, Mikrofon bleibt beim Schließen während der Aufnahme an).
+- Kleinere Punkte aus der Abschluss-Prüfung (nicht dringend):
+  - Üben an einer schwachen Stelle verschiebt den Plan der ganzen Seite; Stellen über eine Seitengrenze verlieren die Ayat der zweiten Seite.
+  - Eine Portion kann über ein Surenende gehen (Anzeige dann z. B. „Al-Mulk 28–3“).
+  - Wird der Lern-Bildschirm während einer Aufnahme geschlossen, bleibt das Mikrofon an.
+  - „Das war richtig“ nimmt bei Wiederholungen auch frühere, nicht bestätigte Fehler derselben Seite zurück.
+  - Abschluss einer Neu-lernen-Station sind vier einzelne Speichervorgänge (nicht in einem Schritt).
+  - Eine Station über Mitternacht zählt für den neuen Tag.
+  - Dieselbe Sicherungsdatei zweimal hintereinander auswählen tut nichts.
+  - Ist alles gelernt, wird der Tag nie „geschafft“ (Neu lernen bleibt offen).
+  - Ein Tippen auf „Anhören“ spielt einmal, obwohl der Schritt 3× nennt.
+  - Ein Update, während die App offen ist, kann die erste Prüfung danach stören (neu öffnen hilft).
+- Sicherheitswarnungen von GitHub: `sharp` (nur Node, steckt nicht in der Browser-App) über `@huggingface/transformers` 3.x und `glob`/`minimatch` (nur Bauwerkzeuge). Behebung erst mit transformers 4 (größerer Versionssprung).
 - Audio offline im Flugmodus auf beiden Handys testen.
 
 - Handy-Test der Schwiegermutter mit eigener Stimme steht aus → entscheidet Modell (base/tiny) und ggf. mehr Toleranz im Vergleich.
