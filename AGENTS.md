@@ -11,7 +11,7 @@ Web-App (PWA) zum Koran-Auswendiglernen für die Familie. Konzept: `docs/superpo
 - `node scripts/build-quran-data.mjs` – Korantext neu holen (nur bei Bedarf, Ergebnis ist eingecheckt)
 - `node scripts/make-icons.mjs` – App-Symbole aus `public/icons/icon.svg`
 
-Veröffentlichung: Push auf `main` → GitHub Actions baut, testet und stellt nach `https://nace27.github.io/hafiz-app/`.
+Veröffentlichung: `bash scripts/deploy.sh` testet, baut und schiebt `dist/` in den Zweig `gh-pages` → `https://nace27.github.io/hafiz-app/`. (GitHub Actions wäre möglich, braucht aber `gh auth refresh -s workflow`.)
 
 ## Regeln
 
