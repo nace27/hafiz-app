@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/hafiz-app/sw.js', { scope: '/hafiz-app/' })})}
