@@ -6,26 +6,46 @@ export const ayahAudioUrl = (sura: number, aya: number) =>
 export const wordAudioUrl = (sura: number, aya: number, pos: number) =>
   `https://audio.qurancdn.com/wbw/${p3(sura)}_${p3(aya)}_${p3(pos)}.mp3`
 
-let current: HTMLAudioElement | null = null
+// Ein Audio-Element für alles (iOS erlaubt Wiedergabe so zuverlässiger nach einem Tippen).
+let player: HTMLAudioElement | null = null
+let token = 0
+let lastBlobUrl: string | null = null
 
-/** Spielt die Dateien nacheinander; ein neuer Aufruf stoppt den vorigen. */
-export function playSequence(urls: string[]): Promise<void> {
-  current?.pause()
-  return new Promise((resolve) => {
-    let i = 0
-    const playNext = () => {
-      if (i >= urls.length) { current = null; return resolve() }
-      const a = new Audio(urls[i++])
-      current = a
-      a.onended = playNext
-      a.onerror = playNext
-      a.play().catch(() => resolve())
+/** Holt die Datei per fetch (CORS → der Service Worker kann sie normal zwischenspeichern) und gibt eine Blob-URL zurück. */
+async function toPlayable(url: string): Promise<string> {
+  if (url.startsWith('blob:')) return url
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`Audio ${r.status}`)
+  if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl)
+  lastBlobUrl = URL.createObjectURL(await r.blob())
+  return lastBlobUrl
+}
+
+/** Spielt die Dateien nacheinander; ein neuer Aufruf stoppt den vorigen. true = alles abgespielt. */
+export async function playSequence(urls: string[]): Promise<boolean> {
+  const my = ++token
+  player?.pause()
+  player ??= new Audio()
+  const a = player
+  for (const url of urls) {
+    try {
+      const src = await toPlayable(url)
+      if (my !== token) return false
+      a.src = src
+      await new Promise<void>((resolve, reject) => {
+        a.onended = () => resolve()
+        a.onerror = () => reject(new Error('Wiedergabe fehlgeschlagen'))
+        a.play().catch(reject)
+      })
+      if (my !== token) return false
+    } catch {
+      return false
     }
-    playNext()
-  })
+  }
+  return true
 }
 
 export function stopAudio(): void {
-  current?.pause()
-  current = null
+  token++
+  player?.pause()
 }

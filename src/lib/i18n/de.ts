@@ -47,6 +47,11 @@ export const de = {
   stationDone: 'Station geschafft',
   portionLearned: 'Neu gelernt ✓',
   portionAgain: 'Noch nicht ganz. Morgen geht es hier weiter.',
+  checkFailed: 'Die Prüfung hat nicht geklappt. Bitte nochmal versuchen.',
+  skipUnchecked: 'Weiter ohne Prüfung',
+  showText: 'Text zeigen',
+  hideText: 'Text verdecken',
+  modelNeeded: 'Zum Prüfen wird zuerst die Spracherkennung geladen (einmalig, am besten im WLAN).',
   testFile: 'Testaufnahme',
 
   // Mushaf

@@ -49,6 +49,11 @@ export const ar: Record<keyof typeof de, string> = {
   stationDone: 'تمت المحطة',
   portionLearned: 'تم الحفظ ✓',
   portionAgain: 'لم يكتمل بعد. نكمل هنا غدًا.',
+  checkFailed: 'لم ينجح التحقق. يرجى المحاولة مرة أخرى.',
+  skipUnchecked: 'متابعة بدون تحقق',
+  showText: 'إظهار النص',
+  hideText: 'إخفاء النص',
+  modelNeeded: 'للتحقق يجب تحميل التعرّف على الصوت أولًا (مرة واحدة، ويُفضَّل عبر الواي فاي).',
   testFile: 'تسجيل تجريبي',
 
   // المصحف

@@ -46,6 +46,29 @@ test('restore asks before overwriting', async () => {
   expect(await screen.findByText(t('backupDone'))).toBeInTheDocument()
   expect((await repo.getSettings()).dailyMinutes).toBe(15)
 })
+test('restoring a real backup keeps pages and days', async () => {
+  await repo.saveSettings({ lang: 'de' })
+  await repo.putPage({ page: 590, stage: 'manzil', learnedAt: '2026-11-01', lastReviewed: null, nextDue: '2026-11-30', recentErrors: [], range: { from: '86:1', to: '86:5' } })
+  await repo.markStationDone('2026-11-29', 'manzil', 10)
+  const backup = new File([await exportBackup()], 'b.json')
+  await repo.replaceAll({ settings: await repo.getSettings(), pages: [], days: [], mistakes: [], portion: null })
+  render(Profile)
+  await fireEvent.change(await screen.findByLabelText(t('backupLoad')), { target: { files: [backup] } })
+  await fireEvent.click(await screen.findByRole('button', { name: t('backupApply') }))
+  expect(await screen.findByText(t('backupDone'))).toBeInTheDocument()
+  expect(await repo.getPages()).toHaveLength(1)
+  expect(await repo.getDays()).toHaveLength(1)
+})
+test('a restore that fails while writing shows a message', async () => {
+  await repo.saveSettings({ lang: 'de' })
+  const backup = new File([await exportBackup()], 'b.json')
+  const spy = vi.spyOn(repo, 'replaceAll').mockRejectedValueOnce(new Error('disk'))
+  render(Profile)
+  await fireEvent.change(await screen.findByLabelText(t('backupLoad')), { target: { files: [backup] } })
+  await fireEvent.click(await screen.findByRole('button', { name: t('backupApply') }))
+  expect(await screen.findByText(t('backupBroken'))).toBeInTheDocument()
+  spy.mockRestore()
+})
 test('broken backup shows message, data untouched', async () => {
   await repo.saveSettings({ dailyMinutes: 60 })
   render(Profile)
@@ -56,6 +79,8 @@ test('broken backup shows message, data untouched', async () => {
 })
 
 test('onboarding marks chosen juz as manzil pages and starts after them', async () => {
+  const persist = vi.fn(async () => true)
+  Object.defineProperty(navigator, 'storage', { configurable: true, value: { persist } })
   const done = vi.fn()
   render(Onboarding, { onfinish: done })
   await fireEvent.click(await screen.findByRole('button', { name: 'Deutsch' }))
@@ -68,6 +93,7 @@ test('onboarding marks chosen juz as manzil pages and starts after them', async 
   await fireEvent.click(await screen.findByRole('button', { name: t('continue') })) // Startpunkt-Vorschlag übernehmen
   await fireEvent.click(await screen.findByRole('button', { name: t('obFinish') }))
   await waitFor(() => expect(done).toHaveBeenCalled())
+  expect(persist).toHaveBeenCalled()
   const pages = await repo.getPages()
   expect(pages).toHaveLength(23)
   expect(pages.every((p) => p.stage === 'manzil')).toBe(true)

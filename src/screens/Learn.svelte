@@ -7,7 +7,7 @@
   import { ayahAudioUrl, playSequence, stopAudio, wordAudioUrl } from '../lib/quran/audio'
   import type { Ayah, AyahKey, Meta } from '../lib/quran/types'
   import { createRecorder, type MicError } from '../lib/asr/recorder'
-  import { toMono16k } from '../lib/asr/audio'
+  import { isSilent, toMono16k } from '../lib/asr/audio'
   import { getRecognizer, loadRecognizer } from '../lib/asr/recognizer'
   import { StationRunner } from '../lib/session/runner.svelte'
   import type { Step } from '../lib/session/steps'
@@ -35,6 +35,10 @@
   let justCorrect = $state(false)
   let sabaqLearned = $state<boolean | null>(null)
   let modelProgress = $state<number | null>(null)
+  /** Erkennung: 'none' = noch nicht geladen → Vortragen wartet, statt still 140 MB zu laden */
+  let modelState = $state<'none' | 'ready'>(getRecognizer() ? 'ready' : 'none')
+  let micBlocked = $state(false)
+  let revealed = $state(false)
   const recorder = createRecorder()
 
   loadMeta().then((meta: Meta) => {
@@ -53,13 +57,13 @@
   onDestroy(stopAudio)
 
   async function playAyat() {
-    await playSequence(ayat.map((a) => ayahAudioUrl(a.sura, a.aya)))
-    listened++
+    if (await playSequence(ayat.map((a) => ayahAudioUrl(a.sura, a.aya)))) listened++
   }
   const playWord = (a: Ayah, pos: number) => void playSequence([wordAudioUrl(a.sura, a.aya, pos)])
 
   function resetStepUi() {
     listened = 0
+    revealed = false
     phase = 'idle'
     message = null
   }
@@ -88,23 +92,51 @@
       await recorder.start()
       phase = 'recording'
     } catch (e) {
+      micBlocked = true
       message = t((e as MicError) === 'denied' ? 'micDenied' : 'micUnavailable')
+    }
+  }
+
+  async function loadModel() {
+    modelProgress = 0
+    try {
+      await loadRecognizer((p) => (modelProgress = Math.round(p * 100)))
+      modelState = 'ready'
+    } catch {
+      message = t('checkFailed')
+    } finally {
+      modelProgress = null
     }
   }
 
   async function check(buf: ArrayBuffer) {
     phase = 'checking'
     justCorrect = false
-    const asr = await (getRecognizer() ?? loadRecognizer((p) => (modelProgress = Math.round(p * 100))))
-    const text = await asr.transcribe(await toMono16k(buf))
-    const outcome = await runner!.submit(text)
-    if (runner!.lastResult?.empty) {
+    try {
+      const recognizer = getRecognizer()
+      if (!recognizer) throw new Error('Erkennung nicht geladen')
+      const audio = await toMono16k(buf)
+      if (isSilent(audio)) {
+        phase = 'idle'
+        message = t('nothingHeard')
+        return
+      }
+      const text = await (await recognizer).transcribe(audio)
+      const outcome = await runner!.submit(text)
+      if (runner!.lastResult?.empty) {
+        phase = 'idle'
+        message = t('nothingHeard')
+        return
+      }
+      await after(outcome, outcome !== 'retry')
+    } catch (e) {
+      console.warn('Prüfung fehlgeschlagen', e)
       phase = 'idle'
-      message = t('nothingHeard')
-      return
+      message = t('checkFailed')
     }
-    await after(outcome, outcome !== 'retry')
   }
+
+  const skip = async () => after(await runner!.skipUnchecked())
 
   async function onTestFile(e: Event) {
     const f = (e.target as HTMLInputElement).files?.[0]
@@ -143,7 +175,7 @@
 
     {#if justCorrect}<p class="ok">{t('allCorrect')}</p>{/if}
 
-    <AyahText {ayat} hidden={step.type === 'recite' && step.hidden} result={phase === 'result' ? runner?.lastResult : null} onword={playWord} />
+    <AyahText {ayat} hidden={step.type === 'recite' && step.hidden && !revealed} result={phase === 'result' ? runner?.lastResult : null} onword={playWord} />
 
     {#if message}<p class="msg" role="alert">{message}</p>{/if}
 
@@ -163,11 +195,21 @@
       </div>
     {:else}
       <div class="actions">
-        <button class="primary big" class:rec={phase === 'recording'} disabled={phase === 'checking'} onclick={toggleRecord}>
+        {#if modelState === 'none'}
+          <p class="msg">{modelProgress !== null ? t('modelLoading', { p: modelProgress }) : t('modelNeeded')}</p>
+          <button class="secondary" disabled={modelProgress !== null} onclick={loadModel}>{t('loadModel')}</button>
+        {/if}
+        <button class="primary big" class:rec={phase === 'recording'} disabled={phase === 'checking' || modelState === 'none'} onclick={toggleRecord}>
           {phase === 'recording' ? t('reciteStop') : t('reciteStart')}
         </button>
-        {#if phase === 'checking'}<p class="muted">{modelProgress !== null && modelProgress < 100 ? t('modelLoading', { p: modelProgress }) : t('checking')}</p>{/if}
+        {#if phase === 'checking'}<p class="muted">{t('checking')}</p>{/if}
         <button class="secondary" onclick={playAyat}>{t('listen')}</button>
+        {#if step.hidden}
+          <button class="secondary" onclick={() => (revealed = !revealed)}>{revealed ? t('hideText') : t('showText')}</button>
+        {/if}
+        {#if (micBlocked || modelState === 'none') && phase !== 'recording'}
+          <button class="secondary" onclick={skip}>{t('skipUnchecked')}</button>
+        {/if}
         {#if dev}<label class="muted">{t('testFile')} <input type="file" accept="audio/*" onchange={onTestFile} /></label>{/if}
       </div>
     {/if}

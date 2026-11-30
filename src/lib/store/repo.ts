@@ -3,6 +3,9 @@ import { DEFAULT_SETTINGS, type AllData, type MistakeRecord, type PageState, typ
 
 export const _closeDb = closeDb
 
+/** Reine Daten: Svelte-$state-Proxies lassen sich nicht in IndexedDB ablegen. */
+const plain = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+
 function assertValid(d: AllData): void {
   const ok =
     d && typeof d === 'object' &&
@@ -17,7 +20,7 @@ export const repo = {
     return { ...DEFAULT_SETTINGS, ...((await (await db()).get('settings', 'settings')) ?? {}) }
   },
   async saveSettings(p: Partial<Settings>): Promise<Settings> {
-    const next = { ...(await this.getSettings()), ...p }
+    const next = plain({ ...(await this.getSettings()), ...p })
     await (await db()).put('settings', next, 'settings')
     return next
   },
@@ -25,24 +28,24 @@ export const repo = {
     return (await db()).getAll('pages')
   },
   async putPage(p: PageState): Promise<void> {
-    await (await db()).put('pages', p)
+    await (await db()).put('pages', plain(p))
   },
   async putPages(ps: PageState[]): Promise<void> {
     const tx = (await db()).transaction('pages', 'readwrite')
-    await Promise.all([...ps.map((p) => tx.store.put(p)), tx.done])
+    await Promise.all([...plain(ps).map((p) => tx.store.put(p)), tx.done])
   },
   async getPortion(): Promise<Portion | null> {
     return (await (await db()).get('portion', 'active')) ?? null
   },
   async setPortion(p: Portion | null): Promise<void> {
     const d = await db()
-    if (p) await d.put('portion', p, 'active')
+    if (p) await d.put('portion', plain(p), 'active')
     else await d.delete('portion', 'active')
   },
   /** Gibt die vergebenen Schlüssel zurück (zum Zurücknehmen bei „Das war richtig“). */
   async addMistakes(ms: MistakeRecord[]): Promise<number[]> {
     const tx = (await db()).transaction('mistakes', 'readwrite')
-    const ids = await Promise.all(ms.map((m) => tx.store.add(m)))
+    const ids = await Promise.all(plain(ms).map((m) => tx.store.add(m)))
     await tx.done
     return ids as number[]
   },
@@ -76,19 +79,26 @@ export const repo = {
       days: await this.getDays(),
     }
   },
-  async replaceAll(data: AllData): Promise<void> {
-    assertValid(data)
+  async replaceAll(input: AllData): Promise<void> {
+    assertValid(input)
+    const data = plain(input)
     const d = await db()
     const tx = d.transaction(['settings', 'pages', 'portion', 'mistakes', 'days'], 'readwrite')
-    await Promise.all([
-      tx.objectStore('settings').clear(), tx.objectStore('pages').clear(), tx.objectStore('portion').clear(),
-      tx.objectStore('mistakes').clear(), tx.objectStore('days').clear(),
-    ])
-    await tx.objectStore('settings').put({ ...DEFAULT_SETTINGS, ...data.settings }, 'settings')
-    for (const p of data.pages) await tx.objectStore('pages').put(p)
-    if (data.portion) await tx.objectStore('portion').put(data.portion, 'active')
-    for (const m of data.mistakes) await tx.objectStore('mistakes').add(m)
-    for (const day of data.days) await tx.objectStore('days').put(day)
-    await tx.done
+    try {
+      await Promise.all([
+        tx.objectStore('settings').clear(), tx.objectStore('pages').clear(), tx.objectStore('portion').clear(),
+        tx.objectStore('mistakes').clear(), tx.objectStore('days').clear(),
+      ])
+      await tx.objectStore('settings').put({ ...DEFAULT_SETTINGS, ...data.settings }, 'settings')
+      for (const p of data.pages) await tx.objectStore('pages').put(p)
+      if (data.portion) await tx.objectStore('portion').put(data.portion, 'active')
+      for (const m of data.mistakes) await tx.objectStore('mistakes').add(m)
+      for (const day of data.days) await tx.objectStore('days').put(day)
+      await tx.done
+    } catch (e) {
+      try { tx.abort() } catch { /* schon beendet */ }
+      await tx.done.catch(() => {})
+      throw e
+    }
   },
 }

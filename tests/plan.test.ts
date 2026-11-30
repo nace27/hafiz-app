@@ -105,9 +105,23 @@ test('manzil: shaky first, then oldest due, only due pages', () => {
   ]
   expect(planDay(pages, null, DEFAULT_SETTINGS, T).stations[0].pages).toEqual([601, 600])
 })
-test('sabqi picks most recently learned first', () => {
+test('sabqi picks most recently learned first among due pages', () => {
   const pages = [1, 2, 3, 4, 5].map((i) => page({ page: 560 + i, stage: 'sabqi', learnedAt: `2026-11-2${i}` }))
   expect(planDay(pages, null, DEFAULT_SETTINGS, T).stations.find((s) => s.kind === 'sabqi')!.pages).toEqual([565, 564, 563, 562])
+})
+test('sabqi: older pages are spaced out but come back (not starved by new ones)', () => {
+  const fresh = [1, 2, 3, 4].map((i) => page({ page: 560 + i, stage: 'sabqi', learnedAt: '2026-11-28', lastReviewed: '2026-11-28' }))
+  const older = page({ page: 540, stage: 'sabqi', learnedAt: '2026-11-10', lastReviewed: '2026-11-25' }) // 19 Tage alt, seit 4 Tagen nicht dran
+  const justDone = page({ page: 541, stage: 'sabqi', learnedAt: '2026-11-10', lastReviewed: '2026-11-28' }) // erst gestern
+  const sab = planDay([...fresh, older, justDone], null, DEFAULT_SETTINGS, T).stations.find((s) => s.kind === 'sabqi')!.pages!
+  expect(sab).toContain(540)
+  expect(sab).not.toContain(541)
+})
+test('sabqi pages older than 30 days are handed to Festigen', () => {
+  const aged = page({ page: 530, stage: 'sabqi', learnedAt: '2026-10-20', lastReviewed: '2026-11-20' })
+  const plan = planDay([aged], null, DEFAULT_SETTINGS, T)
+  expect(plan.stations.find((s) => s.kind === 'manzil')?.pages).toEqual([530])
+  expect(plan.stations.find((s) => s.kind === 'sabqi')).toBeUndefined()
 })
 test('missed days do not pile up', () => {
   const overdue = Array.from({ length: 20 }, (_, i) => page({ page: 580 + i, nextDue: '2026-11-01' }))

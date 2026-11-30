@@ -56,3 +56,26 @@ test('dumpAll then replaceAll restores everything', async () => {
   expect((await repo.getSettings()).dailyMinutes).toBe(15)
   expect(await repo.getDays()).toHaveLength(1)
 })
+
+// Abschluss-Review C1/C2: Daten aus Svelte-$state sind Proxies und lassen sich nicht direkt in IndexedDB ablegen
+const proxied = <T extends object>(o: T): T => new Proxy(o, {})
+test('putPage accepts proxied state (with nested range)', async () => {
+  await repo.putPage(proxied({ page: 562, stage: 'sabqi', learnedAt: '2026-11-29', lastReviewed: null, nextDue: '2026-11-30', recentErrors: proxied([]), range: proxied({ from: '67:1', to: '67:5' }) }) as never)
+  expect((await repo.getPages())[0].range).toEqual({ from: '67:1', to: '67:5' })
+})
+test('replaceAll with proxied data restores pages and days', async () => {
+  const dump = { settings: { ...(await repo.getSettings()), dailyMinutes: 15 }, portion: null, mistakes: [],
+    pages: [proxied({ page: 590, stage: 'manzil', learnedAt: '2026-11-01', lastReviewed: null, nextDue: '2026-11-30', recentErrors: [] })],
+    days: [{ date: '2026-11-29', done: ['manzil'], minutes: 10 }] }
+  await repo.replaceAll(proxied(dump) as never)
+  expect(await repo.getPages()).toHaveLength(1)
+  expect(await repo.getDays()).toHaveLength(1)
+})
+test('replaceAll that fails midway leaves the old state (transaction aborted)', async () => {
+  await repo.putPage({ page: 590, stage: 'manzil', learnedAt: '2026-11-01', lastReviewed: null, nextDue: '2026-11-30', recentErrors: [] })
+  await repo.markStationDone('2026-11-29', 'manzil', 10)
+  const bad = { settings: await repo.getSettings(), portion: null, mistakes: [], days: [], pages: [{ stage: 'manzil' }] }
+  await expect(repo.replaceAll(bad as never)).rejects.toBeTruthy()
+  expect(await repo.getPages()).toHaveLength(1)
+  expect(await repo.getDays()).toHaveLength(1)
+})

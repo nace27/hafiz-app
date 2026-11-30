@@ -23,3 +23,6 @@ test('speech runtime (onnx wasm from jsdelivr) is cached for offline checks', ()
 test('bundled speech runtime wasm is cached too', () => {
   expect(matches('https://nace27.github.io/hafiz-app/assets/ort-wasm-simd-threaded.jsep-B0T3yYHD.wasm')).toBe(true)
 })
+test('all Quran pages are precached (text ships with the app)', () => {
+  expect(pwaOptions.workbox?.globPatterns).toContain('data/pages/*.json')
+})

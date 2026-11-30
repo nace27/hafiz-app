@@ -14,7 +14,7 @@
   import { ensurePortion, stationSteps } from '../lib/session/build'
   import type { Step } from '../lib/session/steps'
 
-  const date = todayFn()
+  let date = $state(todayFn())
   let settings = $state<Settings | null>(null)
   let pages = $state<PageState[]>([])
   let days = $state<DayLog[]>([])
@@ -23,14 +23,32 @@
   let open = $state<{ station: PlanStation; steps: Step[] } | null>(null)
 
   async function load() {
+    date = todayFn()
     settings = await repo.getSettings()
     pages = await repo.getPages()
     days = await repo.getDays()
-    meta = await loadMeta()
-    const portion = await ensurePortion(settings, pages, date)
+    try {
+      meta = await loadMeta()
+    } catch (e) {
+      console.warn('Metadaten nicht geladen', e)
+    }
+    let portion = null
+    try {
+      portion = await ensurePortion(settings, pages, date)
+    } catch (e) {
+      console.warn('Neue Portion nicht vorbereitet', e) // z. B. offline: Festigen/Wiederholen gehen trotzdem
+      portion = await repo.getPortion()
+    }
     plan = planDay(pages, portion, settings, date)
   }
   load()
+
+  // App über Mitternacht offen gelassen: beim Zurückkehren auf den neuen Tag umschalten
+  $effect(() => {
+    const onVisible = () => { if (document.visibilityState !== 'hidden' && todayFn() !== date) load() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  })
 
   const doneToday = $derived(new Set(days.find((d) => d.date === date)?.done ?? []))
   const minutesToday = $derived(days.find((d) => d.date === date)?.minutes ?? 0)
@@ -62,8 +80,12 @@
 
   async function start(s: PlanStation) {
     if (!settings) return
-    const steps = await stationSteps(s, pages, settings)
-    if (steps.length) open = { station: s, steps }
+    try {
+      const steps = await stationSteps(s, $state.snapshot(pages), settings)
+      if (steps.length) open = { station: s, steps }
+    } catch (e) {
+      console.warn('Station nicht geöffnet', e)
+    }
   }
 </script>
 
@@ -72,8 +94,8 @@
     kind={open.station.kind}
     steps={open.steps}
     minutes={open.station.minutes}
-    portion={open.station.portion ?? null}
-    {pages}
+    portion={$state.snapshot(open.station.portion) ?? null}
+    pages={$state.snapshot(pages)}
     onclose={() => { open = null; load() }}
   />
 {/if}

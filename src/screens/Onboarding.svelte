@@ -54,6 +54,8 @@
     const cursor = `${sura}:${Math.min(Math.max(1, aya), max)}` as AyahKey
     await repo.putPages(initialPageStates(juz, suras, meta, date))
     await repo.saveSettings({ lang: getLang(), dailyMinutes: minutes, cursor, onboarded: true })
+    // Lernstand vor dem automatischen Aufräumen des Browsers schützen (soweit der Browser es erlaubt)
+    await navigator.storage?.persist?.().catch(() => false)
     onfinish()
   }
   const suraName = (n: number) => (meta ? (getLang() === 'ar' ? meta.suras[n - 1].nameAr : meta.suras[n - 1].nameSimple) : '')

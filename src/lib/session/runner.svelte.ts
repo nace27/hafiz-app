@@ -33,6 +33,8 @@ export class StationRunner {
   private pageErrors = new Map<number, boolean>()
   /** Ergebnis des letzten Versuchs je Schritt (Neu lernen: Abschluss zählt) */
   private stepErrors = new Map<number, boolean>()
+  /** ohne Prüfung übersprungene Seiten: Plan dieser Seiten bleibt unverändert */
+  private skippedPages = new Set<number>()
 
   constructor(private deps: RunnerDeps) {}
 
@@ -83,6 +85,14 @@ export class StationRunner {
     return this.advance()
   }
 
+  /** Weiter ohne Prüfung (Mikrofon/Erkennung nicht verfügbar): zählt weder als bestanden noch als Fehler. */
+  async skipUnchecked(): Promise<'next' | 'done'> {
+    const step = this.current
+    this.stepErrors.delete(this.index)
+    if (step.type === 'recite' && step.page !== undefined && !this.pageErrors.get(step.page)) this.skippedPages.add(step.page)
+    return this.advance()
+  }
+
   /** Weiter zum nächsten Schritt (auch nach Fehlern). */
   async advance(): Promise<'next' | 'done'> {
     this.lastResult = null
@@ -113,7 +123,7 @@ export class StationRunner {
     } else {
       for (const p of this.deps.pages ?? []) {
         const visited = this.deps.steps.some((s) => s.type === 'recite' && s.page === p.page)
-        if (visited) await repo.putPage(reviewed(p, this.pageErrors.get(p.page) ?? false, date))
+        if (visited && !this.skippedPages.has(p.page)) await repo.putPage(reviewed(p, this.pageErrors.get(p.page) ?? false, date))
       }
     }
     if (this.deps.countsAsStation !== false) await repo.markStationDone(date, kind, this.deps.minutes)

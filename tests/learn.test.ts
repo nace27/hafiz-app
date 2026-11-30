@@ -13,11 +13,11 @@ const ayah1 = p562.ayat[0]
 const text1 = ayah1.words.map((w) => w.iml).join(' ')
 
 const rec = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn(), lastUrl: vi.fn(() => 'blob:x') }))
-const asr = vi.hoisted(() => ({ transcribe: vi.fn(async () => '') }))
+const asr = vi.hoisted(() => ({ transcribe: vi.fn(async () => ''), loaded: true, silent: false }))
 vi.mock('../src/lib/asr/recorder', () => ({ createRecorder: () => rec }))
-vi.mock('../src/lib/asr/audio', () => ({ toMono16k: async () => new Float32Array(16000) }))
+vi.mock('../src/lib/asr/audio', () => ({ toMono16k: async () => new Float32Array(16000), isSilent: () => asr.silent }))
 vi.mock('../src/lib/asr/recognizer', () => ({
-  getRecognizer: () => Promise.resolve({ device: 'wasm', transcribe: asr.transcribe }),
+  getRecognizer: () => (asr.loaded ? Promise.resolve({ device: 'wasm', transcribe: asr.transcribe }) : null),
   loadRecognizer: () => Promise.resolve({ device: 'wasm', transcribe: asr.transcribe }),
 }))
 vi.mock('../src/lib/quran/data', async (orig) => ({
@@ -28,7 +28,8 @@ vi.mock('../src/lib/quran/data', async (orig) => ({
 
 class FakeAudio {
   onended: (() => void) | null = null
-  constructor(public src: string) {}
+  onerror: (() => void) | null = null
+  constructor(public src = '') {}
   play() { setTimeout(() => this.onended?.(), 0); return Promise.resolve() }
   pause() {}
 }
@@ -37,10 +38,15 @@ beforeEach(async () => {
   await _closeDb()
   globalThis.indexedDB = new IDBFactory()
   vi.stubGlobal('Audio', FakeAudio)
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, blob: async () => new Blob(['mp3']) })))
+  URL.createObjectURL = vi.fn(() => 'blob:audio') as never
+  URL.revokeObjectURL = vi.fn() as never
   setLang('de')
   rec.start.mockReset().mockResolvedValue(undefined)
   rec.stop.mockReset().mockResolvedValue(new Blob(['x']))
   asr.transcribe.mockReset().mockResolvedValue('')
+  asr.loaded = true
+  asr.silent = false
 })
 
 const reciteOnly = (hidden: boolean) => [{ type: 'recite' as const, ayat: ['67:1' as const], hidden }]
@@ -108,4 +114,43 @@ test('praise disappears when the next recitation has mistakes', async () => {
   await reciteOnce()
   expect(await screen.findByText(t('mistakesFound'))).toBeInTheDocument()
   expect(screen.queryByText(t('allCorrect'))).toBeNull()
+})
+
+// Abschluss-Review I1–I3
+test('an error while checking returns to recording with a message', async () => {
+  asr.transcribe.mockRejectedValue(new Error('boom'))
+  render(Learn, { kind: 'sabaq', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  await reciteOnce()
+  expect(await screen.findByText(t('checkFailed'))).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: t('reciteStart') })).toBeEnabled()
+})
+test('a silent recording counts as nothing heard and is not transcribed', async () => {
+  asr.silent = true
+  asr.transcribe.mockResolvedValue('كلام خاطئ تماما')
+  render(Learn, { kind: 'sabaq', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  await reciteOnce()
+  expect(await screen.findByText(t('nothingHeard'))).toBeInTheDocument()
+  expect(asr.transcribe).not.toHaveBeenCalled()
+})
+test('mic denied offers to continue without checking', async () => {
+  rec.start.mockRejectedValue('denied')
+  render(Learn, { kind: 'sabaq', steps: [...reciteOnly(false), ...reciteOnly(true)], minutes: 10, onclose: () => {} })
+  await fireEvent.click(await screen.findByRole('button', { name: t('reciteStart') }))
+  await fireEvent.click(await screen.findByRole('button', { name: t('skipUnchecked') }))
+  expect(await screen.findByText(t('stepOf', { n: 2, m: 2 }))).toBeInTheDocument()
+})
+test('hidden text can be shown and hidden again', async () => {
+  render(Learn, { kind: 'manzil', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  await waitFor(() => expect(screen.getByTestId('ayah-text')).toHaveClass('hidden'))
+  await fireEvent.click(screen.getByRole('button', { name: t('showText') }))
+  expect(screen.getByTestId('ayah-text')).not.toHaveClass('hidden')
+  await fireEvent.click(screen.getByRole('button', { name: t('hideText') }))
+  expect(screen.getByTestId('ayah-text')).toHaveClass('hidden')
+})
+test('without a loaded model reciting waits and offers loading instead of starting a silent download', async () => {
+  asr.loaded = false
+  render(Learn, { kind: 'sabaq', steps: reciteOnly(true), minutes: 10, onclose: () => {} })
+  expect(await screen.findByRole('button', { name: t('reciteStart') })).toBeDisabled()
+  expect(screen.getByRole('button', { name: t('loadModel') })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: t('skipUnchecked') })).toBeInTheDocument()
 })

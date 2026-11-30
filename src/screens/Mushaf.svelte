@@ -12,7 +12,7 @@
   import type { DayLog, PageState, Portion } from '../lib/store/types'
   import { reviewSteps, type Step } from '../lib/session/steps'
 
-  const date = todayFn()
+  let date = $state(todayFn())
   let meta = $state<Meta | null>(null)
   let pages = $state<PageState[]>([])
   let days = $state<DayLog[]>([])
@@ -21,6 +21,7 @@
   let open = $state<Step[] | null>(null)
 
   async function load() {
+    date = todayFn()
     meta = await loadMeta()
     pages = await repo.getPages()
     days = await repo.getDays()
@@ -63,7 +64,7 @@
 </script>
 
 {#if open}
-  <Learn kind="manzil" steps={open} minutes={0} {pages} countsAsStation={false} onclose={() => { open = null; load() }} />
+  <Learn kind="manzil" steps={open} minutes={0} pages={$state.snapshot(pages)} countsAsStation={false} onclose={() => { open = null; load() }} />
 {/if}
 
 <header>

@@ -108,3 +108,19 @@ test('extra practice (weak spot) does not count as a station', async () => {
   await finishAll(r)
   expect(await repo.getDays()).toHaveLength(0)
 })
+
+test('skipping a review step without checking leaves the page schedule untouched', async () => {
+  const before = { page: 562, stage: 'manzil' as const, learnedAt: '2026-09-01', lastReviewed: null, nextDue: T, recentErrors: [], step: 1 }
+  await repo.putPage(before)
+  const r = new StationRunner({ kind: 'manzil', steps: reviewSteps([{ page: p562 }]), minutes: 10, getAyat, today: () => T, meta, pages: await repo.getPages() })
+  expect(await r.skipUnchecked()).toBe('done')
+  expect((await repo.getPages())[0]).toEqual(before)
+  expect((await repo.getDays())[0].done).toEqual(['manzil'])
+})
+test('skipping the final sabaq step does not count the portion as learned', async () => {
+  await repo.setPortion({ from: '67:1', to: '67:1', pages: [562], startedAt: T })
+  const r = sabaqRunner(['67:1'])
+  await r.listened(); await r.skipUnchecked(); await r.skipUnchecked()
+  expect(r.finished).toBe(true)
+  expect(await repo.getPortion()).not.toBeNull()
+})

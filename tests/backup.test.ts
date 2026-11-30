@@ -36,3 +36,14 @@ test('structurally broken backup rejected and data untouched', async () => {
 test('file name carries local date', () => {
   expect(backupFileName('2026-11-30')).toBe('hafiz-sicherung-2026-11-30.json')
 })
+test('backup with a malformed page entry is rejected', async () => {
+  const data = { settings: { lang: 'de', theme: 'auto', dailyMinutes: 30, listenRepeats: 3, cursor: '67:1', onboarded: true }, portion: null, mistakes: [], days: [], pages: [{ stage: 'manzil' }] }
+  expect(await readBackup(fileOf({ app: 'hafiz-app', version: 1, exportedAt: 'x', data }))).toEqual({ ok: false, reason: 'broken' })
+})
+test('backup with a bad cursor is rejected', async () => {
+  const data = { settings: { cursor: 'abc' }, portion: null, mistakes: [], days: [], pages: [] }
+  expect(await readBackup(fileOf({ app: 'hafiz-app', version: 1, exportedAt: 'x', data }))).toEqual({ ok: false, reason: 'broken' })
+})
+test('file without version is not a backup', async () => {
+  expect(await readBackup(fileOf({ app: 'hafiz-app', data: {} }))).toEqual({ ok: false, reason: 'notBackup' })
+})

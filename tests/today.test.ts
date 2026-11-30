@@ -19,7 +19,13 @@ function stubData() {
     return { ok: true, json: async () => (m[2] ? { ...p562, page: Number(m[2]) } : meta) }
   }))
 }
-vi.mock('../src/lib/asr/recognizer', () => ({ getRecognizer: () => null, loadRecognizer: vi.fn() }))
+const asr = vi.hoisted(() => ({ transcribe: vi.fn(async () => '') }))
+vi.mock('../src/lib/asr/recognizer', () => ({
+  getRecognizer: () => Promise.resolve({ device: 'wasm', transcribe: asr.transcribe }),
+  loadRecognizer: () => Promise.resolve({ device: 'wasm', transcribe: asr.transcribe }),
+}))
+vi.mock('../src/lib/asr/recorder', () => ({ createRecorder: () => ({ start: async () => {}, stop: async () => new Blob(['x']), lastUrl: () => null, release: () => {} }) }))
+vi.mock('../src/lib/asr/audio', () => ({ toMono16k: async () => new Float32Array(16000).fill(0.2), isSilent: () => false }))
 
 const T = today()
 beforeEach(async () => {
@@ -59,4 +65,41 @@ test('tapping a later station opens learn (skipping allowed)', async () => {
   render(Today)
   await fireEvent.click(await screen.findByRole('button', { name: new RegExp(t('stationSabaq')) }))
   expect(await screen.findByRole('region', { name: t('stationSabaq') })).toBeInTheDocument()
+})
+
+test('review station on a partly learned page can be finished (state data reaches IndexedDB)', async () => {
+  asr.transcribe.mockResolvedValue(['67:1', '67:2', '67:3'].flatMap((k) => p562.ayat.find((a) => a.key === k)!.words.map((w) => w.iml)).join(' '))
+  await repo.markStationDone(T, 'manzil', 10)
+  render(Today)
+  await fireEvent.click(await screen.findByRole('button', { name: new RegExp(t('stationSabqi')) }))
+  await fireEvent.click(await screen.findByRole('button', { name: t('reciteStart') }))
+  await fireEvent.click(await screen.findByRole('button', { name: t('reciteStop') }))
+  expect(await screen.findByText(t('stationDone'))).toBeInTheDocument()
+  const p = (await repo.getPages()).find((x) => x.page === 562)!
+  expect(p.lastReviewed).toBe(T)
+  expect((await repo.getDays())[0].done).toContain('sabqi')
+})
+
+// Abschluss-Review I4/I5
+test('after midnight the screen switches to the new day when it becomes visible again', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(new Date(2026, 10, 30, 22, 0))
+    for (const k of ['manzil', 'sabqi', 'sabaq'] as const) await repo.markStationDone('2026-11-30', k, 10)
+    render(Today)
+    expect((await screen.findAllByText(t('dayDone'))).length).toBeGreaterThan(0)
+    vi.setSystemTime(new Date(2026, 11, 1, 7, 0))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByRole('button', { current: 'step' })).toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+test('if the Quran page for new learning cannot be loaded, review stations still show', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('meta.json')) return { ok: true, json: async () => meta }
+    throw new Error('offline')
+  }))
+  render(Today)
+  expect(await screen.findByRole('button', { name: new RegExp(t('stationManzil')) })).toBeInTheDocument()
 })

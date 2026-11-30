@@ -65,7 +65,14 @@
   }
   async function applyBackup() {
     if (!pending) return
-    await repo.replaceAll(pending.data)
+    try {
+      await repo.replaceAll($state.snapshot(pending.data) as AllData)
+    } catch (e) {
+      console.warn('Sicherung nicht übernommen', e)
+      pending = null
+      note = t('backupBroken')
+      return
+    }
     pending = null
     await load()
     setLang(settings!.lang)

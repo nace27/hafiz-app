@@ -30,7 +30,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     ],
   },
   workbox: {
-    globPatterns: ['**/*.{js,css,html,svg,png}', 'data/meta.json'],
+    // Korantext wird vollständig mitgeliefert (≈ 7 MB), damit Festigen offline auch ungeöffnete Seiten kennt
+    globPatterns: ['**/*.{js,css,html,svg,png}', 'data/meta.json', 'data/pages/*.json'],
     runtimeCaching: [
       cacheFirst(/\/data\/pages\/\d+\.json$/, 'quran-pages', 700),
       cacheFirst(/^https:\/\/everyayah\.com\/.*/i, 'recitation', 800),
